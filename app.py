@@ -56,14 +56,16 @@ EMAIL_ADDRESS  = os.environ.get("EMAIL_ADDRESS",  "kaushal.fgc@gmail.com")
 EMAIL_PASSWORD = os.environ.get("EMAIL_PASSWORD",  "liwt ehsx ctnm dryt")
 CC_EMAIL       = os.environ.get("CC_EMAIL",        "kaushal.tank@fintechglobal.center")
 
-EMAIL_MAP = {
-    "kaushal":  "kaushal.tank@fintechglobal.center",
-    "vijay":    "kaushal.fgc@gmail.com",
-    "samarth":  "ktank@fintechglobal.center",
-    "jay":      "ktank@fintechglobal.center",
-    "klinton":  "ktank@fintechglobal.center",
-    "shivangi": "ktank@fintechglobal.center",
-}
+#
+# EMAIL_MAP = {
+#     "kaushal":  "kaushal.tank@fintechglobal.center",
+#     "vijay":    "kaushal.fgc@gmail.com",
+#     "samarth":  "ktank@fintechglobal.center",
+#     "jay":      "ktank@fintechglobal.center",
+#     "klinton":  "ktank@fintechglobal.center",
+#     "shivangi": "ktank@fintechglobal.center",
+# }
+#
 
 # ---------------------------------------------------------------
 # In-memory store for last assignment (per Render instance)
@@ -107,6 +109,15 @@ def add_task_db(task: str, added_by: str, added_on: str):
 def remove_task_db(task: str):
     """Delete task by name (case-insensitive via ilike)."""
     supabase.table("tasks").delete().ilike("task", task).execute()
+
+def load_email_map():
+    """Fetch email map from Supabase at runtime."""
+    try:
+        resp = supabase.table("email_map").select("*").execute()
+        return {row["name"].lower(): row["email"] for row in resp.data}
+    except Exception as e:
+        logger.error(f"load_email_map error: {e}")
+        return {}
 
 # ===============================================================
 # ASSIGNMENT LOGIC
@@ -184,9 +195,56 @@ def create_excel(assignments):
 # EMAIL
 # ===============================================================
 
+# def send_emails(assignments, filepath):
+#     """Send individual task emails to each team member."""
+#     today = datetime.now().strftime("%d-%m-%Y")
+
+#     try:
+#         smtp = smtplib.SMTP("smtp.gmail.com", 587)
+#         smtp.starttls()
+#         smtp.login(EMAIL_ADDRESS, EMAIL_PASSWORD)
+
+#         for member, task_list in assignments.items():
+#             key      = member.lower()
+#             receiver = EMAIL_MAP.get(key)
+
+#             if not receiver:
+#                 logger.warning(f"No email mapped for: {member}")
+#                 continue
+
+#             msg            = EmailMessage()
+#             msg["Subject"] = f"Task Assignment - {today}"
+#             msg["From"]    = EMAIL_ADDRESS
+#             msg["To"]      = receiver
+#             msg["Cc"]      = CC_EMAIL
+
+#             body = (
+#                 f"Hello {member},\n\n"
+#                 f"Please find your assigned tasks for today:\n\n"
+#                 + "\n".join(f"-> {t}" for t in task_list)
+#                 + "\n\nExcel sheet attached.\n\nRegards,\nTask System"
+#             )
+#             msg.set_content(body)
+
+#             with open(filepath, "rb") as f:
+#                 msg.add_attachment(
+#                     f.read(),
+#                     maintype="application",
+#                     subtype="octet-stream",
+#                     filename=os.path.basename(filepath)
+#                 )
+
+#             smtp.send_message(msg)
+#             logger.info(f"Email sent → {member} ({receiver})")
+
+#         smtp.quit()
+
+#     except Exception as e:
+#         logger.error(f"Email error: {e}")
+
 def send_emails(assignments, filepath):
-    """Send individual task emails to each team member."""
-    today = datetime.now().strftime("%d-%m-%Y")
+    today    = datetime.now().strftime("%d-%m-%Y")
+    EMAIL_MAP = load_email_map()          # ← fetch fresh from DB each time
 
     try:
         smtp = smtplib.SMTP("smtp.gmail.com", 587)
